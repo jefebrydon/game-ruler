@@ -27,7 +27,7 @@ export default async function HomePage(): Promise<React.ReactElement> {
           autoPlay
           muted
           playsInline
-          className="absolute inset-0 z-0 h-full w-full object-cover"
+          className="absolute inset-0 z-0 h-full w-full object-cover animate-fade-in"
         >
           <source src="/World_BG.mp4" type="video/mp4" />
         </video>
