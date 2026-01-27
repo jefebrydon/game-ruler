@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -70,8 +69,8 @@ export function Header({ floating = false }: HeaderProps): React.ReactElement {
           borderBottom: "0.75px solid #EBE8E6",
         }}
       >
-        {/* Logo */}
-        <Link href="/" className="shrink-0">
+        {/* Logo - uses <a> instead of Link to trigger full page reload */}
+        <a href="/" className="shrink-0">
           {floating ? (
             <div
               ref={lottieContainerRef}
@@ -89,7 +88,7 @@ export function Header({ floating = false }: HeaderProps): React.ReactElement {
               unoptimized
             />
           )}
-        </Link>
+        </a>
 
         {/* Action */}
         <Button variant="secondary" onClick={open}>
