@@ -33,15 +33,15 @@ export default async function HomePage(): Promise<React.ReactElement> {
         </video>
 
         <div className="relative z-10 mx-auto w-full max-w-[344px] text-left">
-          <h1 className="text-h1 text-white text-shadow-dark">Find Rules Fast</h1>
-          <p className="mt-4 text-subhead text-white text-shadow-dark">
+          <h1 className="text-h1 text-white text-shadow-dark animate-blur-in animate-blur-in-1">Find Rules Fast</h1>
+          <p className="mt-4 text-subhead text-white text-shadow-dark animate-blur-in animate-blur-in-2">
             Clarify board game rules.
             <br />
             See answers in the rulebook.
           </p>
 
           {/* Game Search */}
-          <div className="mt-8">
+          <div className="mt-8 animate-blur-in animate-blur-in-3">
             <SearchBar className="w-full" />
           </div>
         </div>

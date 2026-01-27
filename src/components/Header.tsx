@@ -16,7 +16,7 @@ export function Header({ floating = false }: HeaderProps): React.ReactElement {
   return (
     <header
       className={`${
-        floating ? "absolute top-0 left-0 right-0" : "relative"
+        floating ? "absolute top-0 left-0 right-0 animate-header-fade-in" : "relative"
       } z-50 flex items-center justify-between px-4 py-2`}
       style={{
         backgroundColor: "rgba(245, 245, 244, 0.7)",
