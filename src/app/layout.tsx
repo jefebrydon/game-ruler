@@ -21,6 +21,9 @@ export const metadata: Metadata = {
   title: "Rule Finder - AI-Powered Board Game Rules Assistant",
   description:
     "Upload a board-game rulebook and instantly get an AI-powered rules assistant with page-level citations.",
+  icons: {
+    icon: "/RA-Favicon.png",
+  },
 };
 
 export default function RootLayout({
