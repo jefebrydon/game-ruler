@@ -30,6 +30,13 @@ export function Header({ floating = false }: HeaderProps): React.ReactElement {
   const lottieContainerRef = useRef<HTMLDivElement>(null);
   const [lottieReady, setLottieReady] = useState(false);
 
+  // Check if lottie is already loaded (e.g., returning via client-side navigation)
+  useEffect(() => {
+    if (floating && window.lottie && !lottieReady) {
+      setLottieReady(true);
+    }
+  }, [floating, lottieReady]);
+
   useEffect(() => {
     if (!floating || !lottieReady || !lottieContainerRef.current) return;
 
