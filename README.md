@@ -42,3 +42,15 @@ Open [http://localhost:3000](http://localhost:3000)
 
 See **[AGENTS.md](AGENTS.md)** for architecture, code patterns, and how to make changes.
 
+
+## Daily production check
+
+Vercel Cron calls `GET /api/cron/health` during the 12:00 UTC hour each day.
+Set `CRON_SECRET` as a sensitive production environment variable before deploying.
+Vercel sends it as a bearer token. No token is needed in the repository.
+
+The check reads the ready catalog, opens the first game by slug, checks for
+indexed pages, and sends a HEAD request for its cover. This creates regular
+Supabase activity without changing data or calling an AI model. It reduces
+the risk of a Free plan pause but cannot resume an already paused project.
+Check Vercel runtime logs for 401 (authorization) or 503 (library unavailable).
