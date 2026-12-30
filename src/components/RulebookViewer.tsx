@@ -116,6 +116,7 @@ export function RulebookViewer({
           viewport,
         }).promise;
 
+        canvas.dataset.rendered = "true";
         renderedPages.current.add(pageNum);
       } catch (err) {
         console.error(`Failed to render page ${pageNum}:`, err);
@@ -167,6 +168,8 @@ export function RulebookViewer({
     if (!canvas) return;
     const observer = new ResizeObserver(() => {
       if (!container.clientHeight || !canvas.clientHeight) return;
+      // Start the destination first, ahead of pages crossed during smooth scrolling.
+      void renderPage(target.pageNumber, canvas);
       const offset =
         canvas.getBoundingClientRect().top -
         container.getBoundingClientRect().top;
@@ -184,7 +187,7 @@ export function RulebookViewer({
     observer.observe(canvas);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [pdf, target]);
+  }, [pdf, target, renderPage]);
 
   if (isLoading) {
     return (

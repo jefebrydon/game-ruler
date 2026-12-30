@@ -351,6 +351,10 @@
   }
 }
 
+/* Save all three pulses for the painted rulebook, even on slow devices. */
+canvas:not([data-rendered]) + .rule-marker {
+  display: none;
+}
 .rule-marker {
   position: absolute;
   pointer-events: none;
