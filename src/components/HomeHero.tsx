@@ -86,15 +86,15 @@ export function HomeHero({ games }: HomeHeroProps): React.ReactElement {
             className="size-full object-cover object-[60%_40%]"
           />
           {/* Scrim keeps the headline readable over the map */}
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,#F7F4EE_0,#F7F4EE_360px,rgba(247,244,238,0)_520px)] opacity-90 min-[901px]:opacity-80 min-[901px]:bg-[linear-gradient(90deg,#F7F4EE_calc(max(0px,50%_-_600px)_+_240px),rgba(247,244,238,0.75)_calc(max(0px,50%_-_600px)_+_330px),rgba(247,244,238,0)_calc(max(0px,50%_-_600px)_+_460px))]" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,#4A3413_0,#4A3413_360px,rgba(74,52,19,0)_520px)] opacity-30 min-[901px]:bg-[linear-gradient(90deg,#4A3413_calc(max(0px,50%_-_600px)_+_240px),rgba(74,52,19,0.75)_calc(max(0px,50%_-_600px)_+_330px),rgba(74,52,19,0)_calc(max(0px,50%_-_600px)_+_460px))]" />
         </div>
 
         <div className="relative mx-auto flex h-full max-w-[1200px] flex-col justify-center px-5 py-12 min-[901px]:px-8 min-[901px]:py-0">
           <div className="min-[901px]:max-w-[500px]">
-            <h1 className="font-heading text-[42px] leading-[1.05] font-medium tracking-[-0.02em] text-balance min-[901px]:text-[60px] [text-shadow:0_0_8px_#F7F4EE,0_0_18px_#F7F4EE,0_0_36px_#F7F4EE,0_0_60px_#F7F4EE]">
+            <h1 className="font-heading text-[42px] leading-[1.05] font-medium tracking-[-0.02em] text-balance min-[901px]:text-[60px] text-white [text-shadow:0_0_8px_#2A1C07,0_0_18px_#2A1C07,0_0_36px_#2A1C07,0_0_60px_#2A1C07]">
               Find the&nbsp;rule in&nbsp;seconds
             </h1>
-            <p className="mt-5 max-w-[420px] text-[19px] leading-7 text-balance text-[#44403C]">
+            <p className="mt-5 max-w-[420px] text-[19px] leading-7 text-balance text-white [text-shadow:0_0_6px_#2A1C07,0_0_14px_#2A1C07,0_0_28px_#2A1C07]">
               Clear up board game rules with answers you can trust
             </p>
             <HomeSearch games={games} />
