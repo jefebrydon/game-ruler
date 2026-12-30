@@ -47,7 +47,7 @@ export function HomeSearch({ games }: HomeSearchProps): React.ReactElement {
       }}
       className="relative mt-8"
     >
-      <div className="group relative flex h-15 items-center gap-3 rounded-[14px] border border-stone-300 bg-white pr-2 pl-4 shadow-[0_1px_2px_rgba(41,37,36,0.05)] transition-[border-color,box-shadow] duration-150 focus-within:border-brass-400 focus-within:shadow-[0_0_0_3px_rgba(160,129,81,0.28)] hover:border-brass-300 focus-within:hover:border-brass-400 motion-reduce:transition-none">
+      <div className="group relative rounded-3xl bg-[linear-gradient(90deg,#D2BB9A,#A48B64)] p-1 shadow-[0_24px_48px_-16px_rgba(41,37,36,0.35)] focus-within:bg-[linear-gradient(90deg,#A08151,#715936)]">
         <Image
           src="/passage-arrow.svg"
           alt=""
@@ -55,37 +55,49 @@ export function HomeSearch({ games }: HomeSearchProps): React.ReactElement {
           height={28}
           className="absolute top-1/2 -left-11 -mt-3.5 -translate-x-2.5 opacity-0 transition-[opacity,translate] duration-300 ease-[cubic-bezier(.22,1,.36,1)] group-focus-within:translate-x-0 group-focus-within:opacity-100 motion-reduce:transition-none max-[1223px]:hidden"
         />
-        <Search aria-hidden="true" className="size-5 shrink-0 text-brass-400" />
-        <label htmlFor="find-game" className="sr-only">
-          Find your game
-        </label>
-        <input
-          id="find-game"
-          type="text"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setIsOpen(true);
-          }}
-          onFocus={() => setIsOpen(true)}
-          onClick={() => setIsOpen(true)}
-          placeholder="Find your game"
-          autoComplete="off"
-          className="h-full min-w-0 flex-1 bg-transparent text-[17px] text-stone-800 outline-none placeholder:text-stone-500"
-        />
-        <button
-          type="submit"
-          className="h-11 cursor-pointer rounded-lg bg-brass-400 px-5 font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-[background-color,scale] duration-150 outline-offset-3 outline-brass-300 hover:bg-brass-450 focus-visible:outline-3 active:scale-[0.98] motion-reduce:transition-none"
-        >
-          Search
-        </button>
+        <div className="flex h-16 items-center gap-3 rounded-[20px] bg-white pr-1.5 pl-4">
+          <Search
+            aria-hidden="true"
+            className="size-5 shrink-0 text-brass-400 max-[374px]:hidden"
+          />
+          <label htmlFor="find-game" className="sr-only">
+            Find your game
+          </label>
+          <input
+            id="find-game"
+            type="text"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setIsOpen(true);
+            }}
+            onFocus={() => setIsOpen(true)}
+            onClick={() => setIsOpen(true)}
+            placeholder="Find your game"
+            autoComplete="off"
+            className="h-full min-w-0 flex-1 bg-transparent text-[17px] text-stone-800 outline-none placeholder:text-stone-500"
+          />
+          <button
+            type="submit"
+            className="group/button mb-1 flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-[14px] bg-[linear-gradient(180deg,#8E7044,#715936)] pr-5 pl-2.5 text-[17px] font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_0_#4A3413] transition-[translate,box-shadow] duration-120 ease-[cubic-bezier(.22,1,.36,1)] outline-offset-3 outline-brass-300 hover:bg-[linear-gradient(180deg,#836640,#61441A)] focus-visible:outline-3 active:translate-y-1 active:shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_0_0_#4A3413] motion-reduce:transition-none"
+          >
+            <Image
+              src="/Compass-Brass.png"
+              alt=""
+              width={30}
+              height={30}
+              className="transition-[rotate] duration-600 ease-[cubic-bezier(.22,1,.36,1)] group-hover/button:rotate-180 motion-reduce:transition-none"
+            />
+            Search
+          </button>
+        </div>
       </div>
 
       {isOpen && (
         <div
           // Keep focus in the input so pressing a result doesn't close the list first
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute inset-x-0 top-[68px] z-10 max-h-[372px] overflow-y-auto rounded-[14px] border border-stone-200 bg-white p-1.5 shadow-[0_16px_32px_rgba(41,37,36,0.12)]"
+          className="absolute inset-x-0 top-20 z-10 max-h-[372px] overflow-y-auto rounded-[14px] border border-stone-200 bg-white p-1.5 shadow-[0_16px_32px_rgba(41,37,36,0.12)]"
         >
           {matches.map((game) => (
             <Link
