@@ -41,22 +41,22 @@ export function GamePicker({ games }: GamePickerProps): React.ReactElement {
                   if (e.movementX || e.movementY) setActiveId(game.id);
                 }}
                 className={cn(
-                  "flex h-18 items-center gap-3 rounded-[10px] px-2 outline-brass-300 transition-colors duration-150 focus-visible:outline-3 motion-reduce:transition-none min-[761px]:h-12 min-[761px]:px-3",
-                  isShort && "min-[1101px]:h-full",
+                  "flex h-18 items-center gap-3 rounded-[10px] px-2 outline-brass-300 transition-colors duration-150 focus-visible:outline-3 motion-reduce:transition-none min-[761px]:h-20 min-[761px]:gap-4 min-[761px]:px-3",
+                  isShort && "min-[1101px]:h-full min-[1101px]:min-h-26",
                   isActive &&
                     "min-[761px]:bg-white min-[761px]:shadow-[0_0_0_1px_#EBE8E6,0_1px_3px_rgba(41,37,36,0.08)]"
                 )}
               >
                 <GameCover
                   src={game.thumbnailUrl}
-                  sizes="56px"
+                  sizes="(min-width: 761px) 88px, 56px"
                   className={cn(
-                    "size-14 rounded-[10px] min-[761px]:size-8 min-[761px]:rounded-md",
-                    isShort && "min-[1101px]:size-11 min-[1101px]:rounded-lg"
+                    "size-14 rounded-[10px] min-[761px]:size-16",
+                    isShort && "min-[1101px]:size-22 min-[1101px]:rounded-xl"
                   )}
                 />
                 <span className="min-w-0">
-                  <span className="block truncate font-heading text-[19px] leading-6 font-medium">
+                  <span className="block truncate font-heading text-[19px] min-[761px]:line-clamp-2 min-[761px]:whitespace-normal leading-6 font-medium">
                     {game.title}
                   </span>
                   {game.sampleQuestion && (

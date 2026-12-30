@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ExampleStrip } from "@/components/ExampleStrip";
 import { GamePicker } from "@/components/GamePicker";
 import { HomeHero } from "@/components/HomeHero";
 import { getSampleQuestion } from "@/lib/sample-questions";
@@ -28,9 +29,12 @@ export default async function HomePage(): Promise<React.ReactElement> {
     sampleQuestion: getSampleQuestion(rulebook.title),
   }));
 
+  const ticketToRide = games.find((game) => game.title === "Ticket to Ride");
+
   return (
     <main className="overflow-x-clip">
       <HomeHero games={games} />
+      <ExampleStrip coverUrl={ticketToRide?.thumbnailUrl ?? null} />
 
       <section
         id="board-games"
