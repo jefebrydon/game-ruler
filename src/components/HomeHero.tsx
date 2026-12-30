@@ -106,21 +106,20 @@ export function HomeHero({ games }: HomeHeroProps): React.ReactElement {
             className="size-full object-cover object-[60%_40%]"
           />
           {/* Scrim keeps the headline readable over the map */}
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,#F7F4EE_0,#F7F4EE_360px,rgba(247,244,238,0)_520px)] opacity-70 min-[901px]:bg-[linear-gradient(90deg,#F7F4EE_0%,#F7F4EE_34%,rgba(247,244,238,0.86)_44%,rgba(247,244,238,0)_66%)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,#F7F4EE_0,#F7F4EE_360px,rgba(247,244,238,0)_520px)] opacity-90 min-[901px]:bg-[linear-gradient(90deg,#F7F4EE_0%,#F7F4EE_34%,rgba(247,244,238,0.86)_44%,rgba(247,244,238,0)_66%)]" />
         </div>
 
-        <div className="relative mx-auto grid h-full max-w-[1200px] grid-cols-[minmax(0,1fr)] gap-10 px-5 min-[901px]:grid-cols-[minmax(0,500px)_minmax(0,1fr)] min-[901px]:gap-20 min-[901px]:px-8">
-          <div className="pt-12 min-[901px]:self-center min-[901px]:pt-0 min-[901px]:pb-4">
+        <div className="relative mx-auto flex h-full max-w-[1200px] flex-col justify-center px-5 py-12 min-[901px]:px-8 min-[901px]:py-0">
+          <div className="min-[901px]:max-w-[500px]">
             <h1 className="font-heading text-[42px] leading-[1.05] font-medium tracking-[-0.02em] text-balance min-[901px]:text-[60px]">
-              Find the rule, see&nbsp;the&nbsp;page
+              Find the&nbsp;rule in&nbsp;seconds
             </h1>
-            <p className="mt-5 max-w-[420px] text-[19px] leading-7 text-pretty text-[#44403C]">
-              Clear up board game rules with answers you can check in the
-              rulebook
+            <p className="mt-5 max-w-[420px] text-[19px] leading-7 text-balance text-[#44403C]">
+              Clear up board game rules with answers you can trust
             </p>
             <HomeSearch games={games} />
+            <AnswerPreview coverUrl={ticketToRide?.thumbnailUrl ?? null} />
           </div>
-          <AnswerPreview coverUrl={ticketToRide?.thumbnailUrl ?? null} />
         </div>
       </section>
     </>
