@@ -299,56 +299,6 @@
       transform: rotate(360deg);
     }
   }
-  
-  /* Fade-in animation for hero video */
-  .animate-fade-in {
-    animation: fade-in 0.5s ease-out forwards;
-  }
-  
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-  
-  /* Blur-in animation for hero content */
-  .animate-blur-in {
-    opacity: 0;
-    filter: blur(12px);
-    animation: blur-in 1s ease-out forwards;
-  }
-  
-  .animate-blur-in-1 {
-    animation-delay: 1.6s;
-  }
-  
-  .animate-blur-in-2 {
-    animation-delay: 1.8s;
-  }
-  
-  .animate-blur-in-3 {
-    animation-delay: 2s;
-  }
-  
-  @keyframes blur-in {
-    from {
-      opacity: 0;
-      filter: blur(12px);
-    }
-    to {
-      opacity: 1;
-      filter: blur(0);
-    }
-  }
-  
-  /* Fade-in animation for header */
-  .animate-header-fade-in {
-    opacity: 0;
-    animation: fade-in 0.5s ease-out 0.5s forwards;
-  }
 }
 
 /* Start the arrow only after the cited page has painted. */
