@@ -11,7 +11,7 @@ Guide for AI agents and developers making code changes to this project.
 | **Page citations** | Verified excerpts link to the source line | `ask/route.ts` (extraction), `ChatPanel.tsx` (buttons) |
 | **PDF viewer** | View rulebook with page navigation | `RulebookViewer.tsx`, `GamePageClient.tsx` |
 | **Auto-scroll to citations** | Clicking citation jumps to that page in viewer | `GamePageClient.tsx`, `RulebookViewer.tsx` (citation target) |
-| **Home page** | Hero with search and a short example answer, game list beside a large cover | `HomeHero.tsx`, `AnswerPreview.tsx`, `GamePicker.tsx`, `lib/sample-questions.ts` |
+| **Home page** | Hero with search, example answer strip, game list beside a large cover | `HomeHero.tsx`, `ExampleStrip.tsx`, `GamePicker.tsx`, `lib/sample-questions.ts` |
 | **Search games** | Filters the games already loaded on the home page | `HomeSearch.tsx` |
 | **Browse library** | Grid of all uploaded rulebooks | `games/page.tsx`, `GameCard.tsx` |
 | **Delete rulebooks** | Batch delete with full resource cleanup | `ManageGamesClient.tsx`, `delete/route.ts` |

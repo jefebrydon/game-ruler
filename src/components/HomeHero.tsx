@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Pause, Play } from "lucide-react";
-import { AnswerPreview } from "@/components/AnswerPreview";
 import { HomeSearch } from "@/components/HomeSearch";
 import { useSignUpModal } from "@/lib/signup-modal-context";
 import type { HomeGame } from "@/types";
@@ -13,41 +11,39 @@ type HomeHeroProps = {
   games: HomeGame[];
 };
 
-const HEADER_BUTTON =
-  "h-10 cursor-pointer rounded-[10px] border border-stone-300 bg-white font-semibold outline-offset-3 outline-brass-300 transition-colors duration-150 hover:bg-[#EFE9DF] focus-visible:outline-3 motion-reduce:transition-none";
+/** Seconds of footage, at the end of the video, over which it eases to a stop. */
+const SLOWDOWN_SECONDS = 2.5;
+/** Slower than this looks like a stutter (browsers reject rates near zero). */
+const MIN_PLAYBACK_RATE = 0.15;
 
-/** Header and hero. They share state because the header pauses the hero video. */
+/** Home page header and video hero. */
 export function HomeHero({ games }: HomeHeroProps): React.ReactElement {
   const { open } = useSignUpModal();
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [isPlaying, setIsPlaying] = useState(true);
 
   // Started here rather than with autoPlay so reduced motion keeps the still poster
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    const start = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? Promise.reject()
-      : video.play();
-    start.catch(() => setIsPlaying(!video.paused));
+    let frame = 0;
+    // Square root of the time left gives a steady deceleration
+    const slowDown = (): void => {
+      const left = video.duration - video.currentTime;
+      if (left < SLOWDOWN_SECONDS) {
+        video.playbackRate = Math.max(
+          MIN_PLAYBACK_RATE,
+          Math.sqrt(Math.max(left, 0) / SLOWDOWN_SECONDS)
+        );
+      }
+      if (!video.ended) frame = requestAnimationFrame(slowDown);
+    };
+
+    // The browser may block playback, which leaves the poster showing
+    video.play().then(slowDown, () => {});
+    return () => cancelAnimationFrame(frame);
   }, []);
-
-  const toggleVideo = (): void => {
-    const video = videoRef.current;
-    if (!video) return;
-    if (video.paused) {
-      video.play().catch(() => setIsPlaying(false));
-    } else {
-      video.pause();
-    }
-  };
-
-  const motionLabel = isPlaying
-    ? "Pause background video"
-    : "Play background video";
-  const MotionIcon = isPlaying ? Pause : Play;
-  const ticketToRide = games.find((game) => game.title === "Ticket to Ride");
 
   return (
     <>
@@ -69,56 +65,39 @@ export function HomeHero({ games }: HomeHeroProps): React.ReactElement {
           </Link>
           <button
             type="button"
-            onClick={toggleVideo}
-            aria-label={motionLabel}
-            title={motionLabel}
-            className={`${HEADER_BUTTON} grid w-10 place-items-center text-brass-400`}
-          >
-            <MotionIcon
-              aria-hidden="true"
-              className="size-4 fill-current"
-              strokeWidth={1}
-            />
-          </button>
-          <button
-            type="button"
             onClick={open}
-            className={`${HEADER_BUTTON} px-4`}
+            className="h-10 cursor-pointer rounded-[10px] border border-stone-300 bg-white px-4 font-semibold outline-offset-3 outline-brass-300 transition-colors duration-150 hover:bg-[#EFE9DF] focus-visible:outline-3 motion-reduce:transition-none"
           >
             Sign up
           </button>
         </div>
       </header>
 
-      <section className="relative min-[901px]:h-[640px]">
+      <section className="relative min-[901px]:h-[540px]">
         <div className="absolute inset-0 overflow-hidden">
           <video
             ref={videoRef}
             src="/World_BG.mp4"
             poster="/World_BG.webp"
             muted
-            loop
             playsInline
             preload="none"
             aria-hidden="true"
-            onPlay={() => setIsPlaying(true)}
-            onPause={() => setIsPlaying(false)}
             className="size-full object-cover object-[60%_40%]"
           />
           {/* Scrim keeps the headline readable over the map */}
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,#F7F4EE_0,#F7F4EE_360px,rgba(247,244,238,0)_520px)] opacity-90 min-[901px]:bg-[linear-gradient(90deg,#F7F4EE_0%,#F7F4EE_34%,rgba(247,244,238,0.86)_44%,rgba(247,244,238,0)_66%)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,#F7F4EE_0,#F7F4EE_360px,rgba(247,244,238,0)_520px)] opacity-90 min-[901px]:opacity-80 min-[901px]:bg-[linear-gradient(90deg,#F7F4EE_calc(max(0px,50%_-_600px)_+_240px),rgba(247,244,238,0.75)_calc(max(0px,50%_-_600px)_+_330px),rgba(247,244,238,0)_calc(max(0px,50%_-_600px)_+_460px))]" />
         </div>
 
         <div className="relative mx-auto flex h-full max-w-[1200px] flex-col justify-center px-5 py-12 min-[901px]:px-8 min-[901px]:py-0">
           <div className="min-[901px]:max-w-[500px]">
-            <h1 className="font-heading text-[42px] leading-[1.05] font-medium tracking-[-0.02em] text-balance min-[901px]:text-[60px]">
+            <h1 className="font-heading text-[42px] leading-[1.05] font-medium tracking-[-0.02em] text-balance min-[901px]:text-[60px] [text-shadow:0_0_8px_#F7F4EE,0_0_18px_#F7F4EE,0_0_36px_#F7F4EE,0_0_60px_#F7F4EE]">
               Find the&nbsp;rule in&nbsp;seconds
             </h1>
             <p className="mt-5 max-w-[420px] text-[19px] leading-7 text-balance text-[#44403C]">
               Clear up board game rules with answers you can trust
             </p>
             <HomeSearch games={games} />
-            <AnswerPreview coverUrl={ticketToRide?.thumbnailUrl ?? null} />
           </div>
         </div>
       </section>

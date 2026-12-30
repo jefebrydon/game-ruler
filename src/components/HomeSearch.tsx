@@ -83,6 +83,7 @@ export function HomeSearch({ games }: HomeSearchProps): React.ReactElement {
           >
             <Image
               src="/Compass-Brass.png"
+              loading="eager"
               alt=""
               width={30}
               height={30}

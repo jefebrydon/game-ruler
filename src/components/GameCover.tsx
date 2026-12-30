@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 type GameCoverProps = {
   src: string | null;
   sizes: string;
+  /** Use "eager" for covers visible without scrolling. */
+  loading?: "eager" | "lazy";
   /** Sizing and shape of the frame. Must set a width and height. */
   className?: string;
 };
@@ -13,6 +15,7 @@ type GameCoverProps = {
 export function GameCover({
   src,
   sizes,
+  loading = "lazy",
   className,
 }: GameCoverProps): React.ReactElement {
   return (
@@ -28,6 +31,7 @@ export function GameCover({
           alt=""
           fill
           sizes={sizes}
+          loading={loading}
           className="object-cover object-[50%_12%]"
         />
       ) : (
