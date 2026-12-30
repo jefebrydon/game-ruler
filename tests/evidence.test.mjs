@@ -89,3 +89,19 @@ test("reject invalid coordinates and empty documents", () => {
   assert(!validPages([[]]));
   assert(!validPages([[{ ...a, y: -1 }]]));
 });
+test("accepts a 12-line rule while bounding page spans and excerpt size", () => {
+  const rows = Array.from({ length: 17 }, (_, i) => ({
+    ...a,
+    text: "Rule line " + i,
+  }));
+  const cite = (end) => ({
+    answer: "Example",
+    evidence: [{ start: "1.1", focus: "1.1", end }],
+  });
+  assert.match(
+    verify([rows], cite("1.12")).citations[0].quote,
+    /Rule line 11$/,
+  );
+  assert.equal(verify([rows], cite("1.17")), null);
+  assert.equal(verify([[{ ...a, text: "x".repeat(901) }]], cite("1.1")), null);
+});

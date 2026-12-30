@@ -45,7 +45,7 @@ export function verify(pages: Pages, result: Result): Answer | null {
     const [lastPage, last] = end.split(".").map(Number);
     const page = pages[pageNumber - 1];
     const count = last - first + 1;
-    if (lastPage !== pageNumber || count < 1 || count > 8 || !page?.[last - 1])
+    if (lastPage !== pageNumber || count < 1 || count > 16 || !page?.[last - 1])
       return null;
     const quote = excerpt(page, first - 1, count);
     if (!quote || quote.length > 900) return null;
