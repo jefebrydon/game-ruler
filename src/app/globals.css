@@ -351,32 +351,34 @@
   }
 }
 
-/* Save all three pulses for the painted rulebook, even on slow devices. */
+/* Start the arrow only after the cited page has painted. */
 canvas:not([data-rendered]) + .rule-marker {
   display: none;
 }
 .rule-marker {
   position: absolute;
   pointer-events: none;
-  width: 12px;
-  height: 12px;
-  transform: translate(-125%, -50%);
-  border: 2px solid #fff9e7;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 25%, #ffe49b, #c18d2f 48%, #86530c);
-  box-shadow: 0 0 0 1px #624018, 0 1px 4px #301b0d88;
+  width: 36px;
+  height: 32px;
+  margin: -16px 0 0 -41px;
+  background: url("/passage-arrow.svg") center / contain no-repeat;
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 3px #fffde9)
+    drop-shadow(0 0 5px #ffe59b);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .rule-marker::after {
-    content: "";
-    position: absolute;
-    inset: -3px;
-    border-radius: inherit;
-    border: 2px solid #bd8522;
-    animation: rule-pulse 1s ease-out .45s 3 both;
+@media (max-width: 860px) {
+  .rule-marker {
+    width: 26px;
+    height: 24px;
+    margin: -12px 0 0 -29px;
+    --bounce-distance: -9px;
   }
 }
-@keyframes rule-pulse {
-  from { transform: scale(.8); opacity: 1; }
-  to { transform: scale(2.6); opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .rule-marker {
+    animation: rule-bounce .65s ease-in-out .45s 3;
+  }
+}
+@keyframes rule-bounce {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(var(--bounce-distance, -20px)); }
 }
