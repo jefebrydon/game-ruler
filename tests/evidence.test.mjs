@@ -7,7 +7,7 @@ const b = { text: "from the deck.", x: 0.25, y: 0.43 };
 const pages = [[], [a, b]];
 const result = {
   answer: "One.",
-  evidence: [{ id: "2.1", quote: "Take one card from the deck." }],
+  evidence: [{ start: "2.1", end: "2.2", focus: "2.1" }],
 };
 test("sends every page, including empty pages, without exposing coordinates", () => {
   assert.deepEqual(JSON.parse(fullText(pages)), [
@@ -26,21 +26,52 @@ test("anchors verified multi-line text to the first line", () => {
     pageNumber: 2,
     x: a.x,
     y: a.y,
-    quote: result.evidence[0].quote,
+    quote: "Take one card from the deck.",
   });
 });
-test("rejects invented quotes, wrong lines and pages", () => {
-  for (const [id, quote] of [
-    ["1.1", a.text],
-    ["2.2", a.text],
-    ["2.1", "Take six cards"],
-    ["2.1.1", a.text],
+test("rejects invalid source ranges", () => {
+  for (const [start, end] of [
+    ["1.1", "1.1"],
+    ["2.2", "2.1"],
+    ["2.1", "2.3"],
+    ["2.1.1", "2.1"],
+    ["2.1", "3.1"],
   ]) {
     assert.equal(
-      verify(pages, { answer: "Six", evidence: [{ id, quote }] }),
+      verify(pages, {
+        answer: "Six",
+        evidence: [{ start, end, focus: start }],
+      }),
       null,
     );
   }
+});
+test("uses stored words and selects the precise item in a PDF list", () => {
+  const list = [
+    [
+      { ...a, text: "Ê A Small Tree scores 1 point" },
+      { ...b, text: "Ê A Large Tree scores 3 points" },
+    ],
+  ];
+  const data = verify(list, {
+    answer: "Three.",
+    evidence: [{ start: "1.1", end: "1.2", focus: "1.2" }],
+  });
+  assert.deepEqual(data.citations, [
+    {
+      pageNumber: 1,
+      x: b.x,
+      y: b.y,
+      quote: "A Small Tree scores 1 point A Large Tree scores 3 points",
+    },
+  ]);
+  assert.equal(
+    verify(list, {
+      answer: "Three.",
+      evidence: [{ start: "1.2", end: "1.2", focus: "1.1" }],
+    }).citations[0].y,
+    b.y,
+  );
 });
 test("repeated passages get page-only navigation", () => {
   assert.equal(verify([[], [a, b, a, b]], result).citations[0].x, undefined);

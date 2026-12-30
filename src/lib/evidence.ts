@@ -1,54 +1,72 @@
 import type { Citation, Pages } from "./passages";
 
 export type Answer = { answer: string; citations: Citation[] };
-type Evidence = { id: string; quote: string };
+type Evidence = { start: string; end: string; focus: string };
 export type Result = { answer: string; evidence: Evidence[] };
+
+// This PDF font maps its list bullet to Ê. Only strip it at a line
+// boundary, never remove numbers, operators or embedded game symbols.
+function clean(text: string): string {
+  return text
+    .normalize("NFKC")
+    .replace(/^\s*(?:Ê|•|▪)\s+/u, "")
+    .trim();
+}
 
 export function fullText(pages: Pages): string {
   return JSON.stringify(
     pages.map((page, p) => ({
       page: p + 1,
-      lines: page.map((b, i) => [`${p + 1}.${i + 1}`, b.text]),
+      lines: page.map((b, i) => [`${p + 1}.${i + 1}`, clean(b.text)]),
     })),
   );
 }
 
-const normalize = (s: string) =>
-  s
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[’‘]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/-\s+/g, "")
+function excerpt(page: Pages[number], first: number, count: number): string {
+  return page
+    .slice(first, first + count)
+    .map((b) => clean(b.text))
+    .join(" ")
     .replace(/\s+/g, " ")
     .trim();
+}
 
-// Only accept text present at the specified source. The model never supplies
-// screen coordinates. A repeated passage on one page gets a page-only link.
+// Luna selects inclusive source ranges. Only the PDF supplies displayed words
+// and positions, so a transcription difference cannot invent or lose a quote.
 export function verify(pages: Pages, result: Result): Answer | null {
   if (!result.evidence.length)
     return { answer: "I couldn’t find that in this rulebook.", citations: [] };
   if (!result.answer.trim() || result.evidence.length > 4) return null;
   const citations: Citation[] = [];
-  for (const { id, quote } of result.evidence) {
-    if (!/^[1-9]\d*\.[1-9]\d*$/.test(id)) return null;
-    const [pageNumber, line] = id.split(".").map(Number);
+  for (const { start, end, focus } of result.evidence) {
+    const pattern = /^[1-9]\d*\.[1-9]\d*$/;
+    if (!pattern.test(start) || !pattern.test(end)) return null;
+    const [pageNumber, first] = start.split(".").map(Number);
+    const [lastPage, last] = end.split(".").map(Number);
     const page = pages[pageNumber - 1];
-    const q = normalize(quote);
-    if (!page?.[line - 1] || q.length < 8 || q.length > 450) return null;
-    const matches = page.filter((b, i) => {
-      const text = normalize(
-        page
-          .slice(i, i + 8)
-          .map((t) => t.text)
-          .join(" "),
-      );
-      const start = text.indexOf(q);
-      return start >= 0 && start < normalize(b.text).length;
-    });
-    const source = page[line - 1];
-    if (!matches.includes(source)) return null;
-    const location = matches.length === 1 ? { x: source.x, y: source.y } : {};
+    const count = last - first + 1;
+    if (lastPage !== pageNumber || count < 1 || count > 8 || !page?.[last - 1])
+      return null;
+    const quote = excerpt(page, first - 1, count);
+    if (!quote || quote.length > 900) return null;
+    // A range can include an entire list. Anchor the dot to the relevant
+    // entry when the focus ID is inside the verified range.
+    const [focusPage, focusLine] = focus.split(".").map(Number);
+    const source =
+      pattern.test(focus) &&
+      focusPage === pageNumber &&
+      focusLine >= first &&
+      focusLine <= last
+        ? page[focusLine - 1]
+        : page[first - 1];
+    if (!clean(source.text)) return null;
+    const ambiguous = page.some(
+      (_, i) =>
+        i !== first - 1 &&
+        i + count <= page.length &&
+        excerpt(page, i, count) === quote,
+    );
+    const location = ambiguous ? {} : { x: source.x, y: source.y };
     citations.push({ pageNumber, quote, ...location });
   }
   return { answer: result.answer, citations };

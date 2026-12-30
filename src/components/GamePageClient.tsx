@@ -29,19 +29,21 @@ const RulebookViewer = dynamic(
 );
 
 type GamePageClientProps = {
+  preview?: Citation;
   rulebookId: string;
   title: string;
   pdfUrl: string;
-  pageCount: number;
 };
 
 export function GamePageClient({
+  preview,
   rulebookId,
   title,
   pdfUrl,
-  pageCount,
 }: GamePageClientProps): React.ReactElement {
-  const [activeTab, setActiveTab] = useState<"rulebook" | "chat">("chat");
+  const [activeTab, setActiveTab] = useState<"rulebook" | "chat">(
+    preview ? "rulebook" : "chat",
+  );
   const router = useRouter();
 
   const handleGamesClick = useCallback(
@@ -66,7 +68,7 @@ export function GamePageClient({
   );
 
   const [target, setTarget] = useState<(Citation & { seq: number }) | null>(
-    null,
+    preview ? { ...preview, seq: 0 } : null,
   );
   const handleCitationClick = useCallback((citation: Citation) => {
     setActiveTab("rulebook");
@@ -93,7 +95,6 @@ export function GamePageClient({
             target={target}
             rulebookId={rulebookId}
             pdfUrl={pdfUrl}
-            pageCount={pageCount}
           />
         </div>
       </div>
@@ -136,7 +137,6 @@ export function GamePageClient({
               target={target}
               rulebookId={rulebookId}
               pdfUrl={pdfUrl}
-              pageCount={pageCount}
             />
           </div>
           <div

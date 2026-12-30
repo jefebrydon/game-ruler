@@ -4,11 +4,13 @@ import { GamePageClient } from "@/components/GamePageClient";
 import { Header } from "@/components/Header";
 
 type PageProps = {
+  searchParams: Promise<{ preview?: string }>;
   params: Promise<{ slug: string }>;
 };
 
 export default async function GamePage({
   params,
+  searchParams,
 }: PageProps): Promise<React.ReactElement> {
   const { slug } = await params;
 
@@ -37,13 +39,30 @@ export default async function GamePage({
               {rulebook.status === "ingesting"
                 ? "This rulebook is still being processed. Please check back shortly."
                 : rulebook.status === "pending_ingest"
-                ? "This rulebook is queued for processing."
-                : "There was an error processing this rulebook."}
+                  ? "This rulebook is queued for processing."
+                  : "There was an error processing this rulebook."}
             </p>
           </div>
         </main>
       </>
     );
+  }
+
+  // Local design review: link directly to a real page.line without an API call.
+  let preview;
+  if (process.env.NODE_ENV === "development") {
+    const id = (await searchParams).preview;
+    if (typeof id === "string" && /^\d+\.\d+$/.test(id)) {
+      const [pageNumber, line] = id.split(".").map(Number);
+      const { data } = await supabase
+        .from("rulebook_contexts")
+        .select("pages")
+        .eq("rulebook_id", rulebook.id)
+        .single();
+      const block = data?.pages[pageNumber - 1]?.[line - 1];
+      if (block)
+        preview = { pageNumber, x: block.x, y: block.y, quote: block.text };
+    }
   }
 
   return (
@@ -52,10 +71,10 @@ export default async function GamePage({
       <main className="flex h-[calc(100dvh-64px)] flex-col">
         {/* Main content */}
         <GamePageClient
+          preview={preview}
           rulebookId={rulebook.id}
           title={rulebook.title}
           pdfUrl={rulebook.pdf_url}
-          pageCount={rulebook.page_count}
         />
       </main>
     </>
