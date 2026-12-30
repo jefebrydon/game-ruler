@@ -38,7 +38,7 @@ export default async function HomePage(): Promise<React.ReactElement> {
 
       <section
         id="board-games"
-        className="mx-auto max-w-[1200px] px-5 pt-16 pb-20 min-[901px]:px-8"
+        className="mx-auto max-w-[1200px] scroll-mt-6 px-5 pt-16 pb-20 min-[901px]:px-8"
       >
         <h2 className="mb-6 font-heading text-[32px] leading-10 font-medium">
           Board games

@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import { Button } from "@/components/ui/button";
 import { useSignUpModal } from "@/lib/signup-modal-context";
 
 /** Header for every page except the home page, which has its own in HomeHero. */
@@ -31,9 +30,13 @@ export function Header(): React.ReactElement {
       </a>
 
       {/* Action */}
-      <Button variant="secondary" onClick={open}>
+      <button
+        type="button"
+        onClick={open}
+        className="h-10 cursor-pointer rounded-full bg-primary px-4 font-semibold text-white outline-offset-3 outline-brass-300 transition-colors duration-150 hover:bg-brass-450 focus-visible:outline-3 motion-reduce:transition-none"
+      >
         Sign Up
-      </Button>
+      </button>
     </header>
   );
 }
