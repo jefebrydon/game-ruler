@@ -38,3 +38,12 @@ export type RulebookSearchResult = {
   year: number | null;
   game_image_url: string | null;
 };
+
+/** A game as listed on the home page. */
+export type HomeGame = {
+  id: string;
+  slug: string;
+  title: string;
+  thumbnailUrl: string | null;
+  sampleQuestion: string | null;
+};

@@ -1,88 +1,61 @@
 import Link from "next/link";
-import { SearchBar } from "@/components/SearchBar";
-import { GameTile } from "@/components/GameTile";
-import { Header } from "@/components/Header";
+import { GamePicker } from "@/components/GamePicker";
+import { HomeHero } from "@/components/HomeHero";
+import { getSampleQuestion } from "@/lib/sample-questions";
 import { createServerClient } from "@/lib/supabase/server";
+import type { HomeGame } from "@/types";
 
 export default async function HomePage(): Promise<React.ReactElement> {
   const supabase = createServerClient();
 
-  const { data: rulebooks } = await supabase
+  const { data: rulebooks, error } = await supabase
     .from("rulebooks")
     .select("id, slug, title, thumbnail_url")
     .eq("status", "ready")
-    .order("title", { ascending: true })
-    .limit(20);
+    .order("title", { ascending: true });
 
-  const games = rulebooks ?? [];
+  // This page is prerendered: failing keeps an empty list from being published
+  if (error) {
+    console.error("Failed to fetch rulebooks:", error);
+    throw new Error("Failed to load games");
+  }
+
+  const games: HomeGame[] = (rulebooks ?? []).map((rulebook) => ({
+    id: rulebook.id,
+    slug: rulebook.slug,
+    title: rulebook.title,
+    thumbnailUrl: rulebook.thumbnail_url,
+    sampleQuestion: getSampleQuestion(rulebook.title),
+  }));
 
   return (
-    <>
-      <Header floating />
-      <main>
-      {/* Hero Section */}
-      <section className="relative isolate flex min-h-screen flex-col items-center justify-center overflow-hidden px-4">
-        {/* Background Video */}
-        <video
-          autoPlay
-          muted
-          playsInline
-          className="absolute inset-0 z-0 h-full w-full object-cover animate-fade-in"
-        >
-          <source src="/World_BG.mp4" type="video/mp4" />
-        </video>
+    <main className="overflow-x-clip">
+      <HomeHero games={games} />
 
-        <div className="relative z-10 mx-auto w-full max-w-[344px] text-left">
-          <h1 className="text-h1 text-white text-shadow-dark animate-blur-in animate-blur-in-1">Find Rules Fast</h1>
-          <p className="mt-4 text-subhead text-white text-shadow-dark animate-blur-in animate-blur-in-2">
-            Clarify board game rules.
-            <br />
-            See answers in the rulebook.
-          </p>
+      <section
+        id="board-games"
+        className="mx-auto max-w-[1200px] px-5 pt-16 pb-20 min-[901px]:px-8"
+      >
+        <h2 className="mb-6 font-heading text-[32px] leading-10 font-medium">
+          Board games
+        </h2>
 
-          {/* Game Search */}
-          <div className="mt-8 animate-blur-in animate-blur-in-3">
-            <SearchBar className="w-full" />
+        {games.length > 0 ? (
+          <GamePicker games={games} />
+        ) : (
+          <div className="rounded-2xl border border-dashed border-stone-300 p-12 text-center">
+            <p className="text-stone-600">
+              No rulebooks have been uploaded yet.
+            </p>
+            <Link
+              href="/upload"
+              className="mt-4 inline-block text-sm text-primary underline-offset-4 hover:underline"
+            >
+              Upload the first one
+            </Link>
           </div>
-        </div>
-      </section>
-
-      {/* Board Games Section */}
-      <section id="board-games" className="w-full px-6 py-16">
-        <div className="mx-auto max-w-[1080px]">
-          {/* Header row */}
-          <div className="mb-6">
-            <h2 className="text-h2 text-stone-800">Board Games</h2>
-          </div>
-
-          {/* Game Grid */}
-          {games.length > 0 ? (
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] justify-items-center gap-6">
-              {games.map((game) => (
-                <GameTile
-                  key={game.id}
-                  slug={game.slug}
-                  title={game.title}
-                  thumbnailUrl={game.thumbnail_url}
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-lg border border-dashed p-12 text-center">
-              <p className="text-paragraph text-muted-foreground">
-                No rulebooks have been uploaded yet.
-              </p>
-              <Link
-                href="/upload"
-                className="mt-4 inline-block text-paragraph-sm text-primary underline-offset-4 hover:underline"
-              >
-                Upload the first one →
-              </Link>
-            </div>
-          )}
-        </div>
+        )}
       </section>
     </main>
-    </>
   );
 }

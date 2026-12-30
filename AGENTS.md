@@ -11,7 +11,8 @@ Guide for AI agents and developers making code changes to this project.
 | **Page citations** | Verified excerpts link to the source line | `ask/route.ts` (extraction), `ChatPanel.tsx` (buttons) |
 | **PDF viewer** | View rulebook with page navigation | `RulebookViewer.tsx`, `GamePageClient.tsx` |
 | **Auto-scroll to citations** | Clicking citation jumps to that page in viewer | `GamePageClient.tsx`, `RulebookViewer.tsx` (citation target) |
-| **Search games** | Debounced autocomplete search | `GameSearch.tsx`, `search/route.ts` |
+| **Home page** | Hero with example answer, game list beside a large cover | `HomeHero.tsx`, `AnswerPreview.tsx`, `GamePicker.tsx`, `lib/sample-questions.ts` |
+| **Search games** | Filters the games already loaded on the home page | `HomeSearch.tsx` |
 | **Browse library** | Grid of all uploaded rulebooks | `games/page.tsx`, `GameCard.tsx` |
 | **Delete rulebooks** | Batch delete with full resource cleanup | `ManageGamesClient.tsx`, `delete/route.ts` |
 | **Responsive layout** | Desktop: side-by-side / Mobile: tabs | `GamePageClient.tsx` |
@@ -36,7 +37,9 @@ src/
 │   ├── ManageGamesClient.tsx # Admin: list, select, delete rulebooks
 │   ├── RulebookViewer.tsx    # PDF viewer (pdf.js)
 │   ├── UploadForm.tsx        # Upload flow orchestrator
-│   └── GameSearch.tsx        # Search autocomplete
+│   ├── HomeHero.tsx          # Home header, video hero
+│   ├── HomeSearch.tsx        # Home game search
+│   └── GamePicker.tsx        # Home game list + large cover
 ├── lib/                      # Business logic
 │   ├── supabase/             # Supabase client helpers
 │   ├── openai.ts             # OpenAI client singleton
