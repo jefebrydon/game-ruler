@@ -350,3 +350,29 @@
     animation: fade-in 0.5s ease-out 0.5s forwards;
   }
 }
+
+.rule-marker {
+  position: absolute;
+  pointer-events: none;
+  width: 12px;
+  height: 12px;
+  transform: translate(-125%, -50%);
+  border: 2px solid #fff9e7;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #ffe49b, #c18d2f 48%, #86530c);
+  box-shadow: 0 0 0 1px #624018, 0 1px 4px #301b0d88;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rule-marker::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: inherit;
+    border: 2px solid #bd8522;
+    animation: rule-pulse 1s ease-out .45s 3 both;
+  }
+}
+@keyframes rule-pulse {
+  from { transform: scale(.8); opacity: 1; }
+  to { transform: scale(2.6); opacity: 0; }
+}

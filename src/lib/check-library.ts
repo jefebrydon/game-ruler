@@ -23,8 +23,8 @@ export async function checkLibrary(): Promise<void> {
   }
 
   await db
-    .from("rulebook_pages")
-    .select("page_number")
+    .from("rulebook_contexts")
+    .select("rulebook_id")
     .eq("rulebook_id", book.id)
     .limit(1)
     .single()

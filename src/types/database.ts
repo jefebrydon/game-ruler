@@ -3,11 +3,7 @@
  * These match the schema defined in buildplan.md section 3.
  */
 
-export type RulebookStatus =
-  | "pending_ingest"
-  | "ingesting"
-  | "ready"
-  | "error";
+export type RulebookStatus = "pending_ingest" | "ingesting" | "ready" | "error";
 
 export type Rulebook = {
   id: string;
@@ -77,6 +73,12 @@ export type RulebookPageInsert = {
 export type Database = {
   public: {
     Tables: {
+      rulebook_contexts: {
+        Row: { rulebook_id: string; pages: import("@/lib/passages").Pages };
+        Insert: { rulebook_id: string; pages: import("@/lib/passages").Pages };
+        Update: { pages: import("@/lib/passages").Pages };
+        Relationships: [];
+      };
       rulebooks: {
         Row: Rulebook;
         Insert: RulebookInsert;
@@ -93,12 +95,14 @@ export type Database = {
             columns: ["rulebook_id"];
             referencedRelation: "rulebooks";
             referencedColumns: ["id"];
-          }
+          },
         ];
       };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      allow_question: { Args: { client_key: string }; Returns: boolean };
+    };
     Enums: Record<string, never>;
   };
 };

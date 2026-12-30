@@ -30,13 +30,6 @@ export function Header({ floating = false }: HeaderProps): React.ReactElement {
   const lottieContainerRef = useRef<HTMLDivElement>(null);
   const [lottieReady, setLottieReady] = useState(false);
 
-  // Check if lottie is already loaded (e.g., returning via client-side navigation)
-  useEffect(() => {
-    if (floating && window.lottie && !lottieReady) {
-      setLottieReady(true);
-    }
-  }, [floating, lottieReady]);
-
   useEffect(() => {
     if (!floating || !lottieReady || !lottieContainerRef.current) return;
 
@@ -64,7 +57,7 @@ export function Header({ floating = false }: HeaderProps): React.ReactElement {
         <Script
           src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"
           strategy="afterInteractive"
-          onLoad={() => setLottieReady(true)}
+          onReady={() => setLottieReady(true)}
         />
       )}
       <header
@@ -77,6 +70,7 @@ export function Header({ floating = false }: HeaderProps): React.ReactElement {
         }}
       >
         {/* Logo - uses <a> instead of Link to trigger full page reload */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/" className="shrink-0">
           {floating ? (
             <div

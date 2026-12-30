@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import type { Citation } from "@/lib/passages";
 import * as pdfjsLib from "pdfjs-dist";
 
 // Set worker source
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/build/pdf.worker.min.mjs`;
+pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
 type RulebookViewerProps = {
+  target: (Citation & { seq: number }) | null;
   rulebookId: string;
   pdfUrl: string;
   pageCount: number;
@@ -16,19 +18,21 @@ type RulebookViewerProps = {
 type PageDimensions = { width: number; height: number };
 
 export function RulebookViewer({
+  target,
   pdfUrl,
   pageCount,
 }: RulebookViewerProps): React.ReactElement {
   const [pdf, setPdf] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [highlightedPage, setHighlightedPage] = useState<number | null>(null);
-  const [pageDimensions, setPageDimensions] = useState<PageDimensions | null>(null);
+
+  const [pageDimensions, setPageDimensions] = useState<PageDimensions | null>(
+    null,
+  );
   const containerRef = useRef<HTMLDivElement>(null);
   const pageRefs = useRef<Map<number, HTMLCanvasElement>>(new Map());
   const renderedPages = useRef<Set<number>>(new Set());
   const renderingPages = useRef<Set<number>>(new Set());
-  const highlightTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Load PDF document and get page dimensions for stable layout
   useEffect(() => {
@@ -38,18 +42,20 @@ export function RulebookViewer({
       try {
         setIsLoading(true);
         setError(null);
-        
+
         // Add timeout to prevent hanging
         const timeoutId = setTimeout(() => {
           if (!cancelled) {
-            setError("PDF loading timed out. Please check your connection and try again.");
+            setError(
+              "PDF loading timed out. Please check your connection and try again.",
+            );
             setIsLoading(false);
           }
         }, 30000); // 30 second timeout
-        
+
         const loadedPdf = await pdfjsLib.getDocument(pdfUrl).promise;
         clearTimeout(timeoutId);
-        
+
         if (!cancelled) {
           // Get page 1 dimensions to set placeholder sizes for all pages
           // This prevents layout shift when pages render lazily
@@ -57,7 +63,7 @@ export function RulebookViewer({
           const scale = 1.5;
           const viewport = page1.getViewport({ scale });
           setPageDimensions({ width: viewport.width, height: viewport.height });
-          
+
           setPdf(loadedPdf);
         }
       } catch (err) {
@@ -82,7 +88,11 @@ export function RulebookViewer({
   const renderPage = useCallback(
     async (pageNum: number, canvas: HTMLCanvasElement): Promise<void> => {
       // Check if already rendered OR currently rendering (prevents race condition)
-      if (!pdf || renderedPages.current.has(pageNum) || renderingPages.current.has(pageNum)) {
+      if (
+        !pdf ||
+        renderedPages.current.has(pageNum) ||
+        renderingPages.current.has(pageNum)
+      ) {
         return;
       }
 
@@ -114,7 +124,7 @@ export function RulebookViewer({
         renderingPages.current.delete(pageNum);
       }
     },
-    [pdf]
+    [pdf],
   );
 
   // Render visible pages on scroll
@@ -127,7 +137,7 @@ export function RulebookViewer({
           if (entry.isIntersecting) {
             const pageNum = parseInt(
               entry.target.getAttribute("data-page") ?? "0",
-              10
+              10,
             );
             const canvas = pageRefs.current.get(pageNum);
             if (canvas && pageNum > 0) {
@@ -140,7 +150,7 @@ export function RulebookViewer({
         root: containerRef.current,
         rootMargin: "100px",
         threshold: 0,
-      }
+      },
     );
 
     // Observe all page containers
@@ -154,98 +164,44 @@ export function RulebookViewer({
   // This ensures scroll calculations are correct before pages render
   useEffect(() => {
     if (!pageDimensions || !pdf) return;
-    
+
     pageRefs.current.forEach((canvas, pageNum) => {
       // Only set placeholder if not yet rendered (canvas default is 300x150)
-      if (!renderedPages.current.has(pageNum) && canvas.width !== pageDimensions.width) {
+      if (
+        !renderedPages.current.has(pageNum) &&
+        canvas.width !== pageDimensions.width
+      ) {
         canvas.width = pageDimensions.width;
         canvas.height = pageDimensions.height;
       }
     });
   }, [pageDimensions, pdf]);
 
-  // Scroll to a specific page
-  const scrollToPage = useCallback((pageNum: number): void => {
-    const container = containerRef.current;
-    if (!container) {
-      console.log("[RulebookViewer] scrollToPage: no container");
-      return;
-    }
-    
-    const pageContainer = container.querySelector(
-      `[data-page="${pageNum}"]`
-    ) as HTMLElement | null;
-    
-    console.log("[RulebookViewer] scrollToPage called:", {
-      pageNum,
-      hasContainer: !!container,
-      hasPageContainer: !!pageContainer,
-      containerScrollTop: container.scrollTop,
-      containerScrollHeight: container.scrollHeight,
-    });
-    
-    if (pageContainer) {
-      // Use manual scroll calculation for reliability with nested containers
-      const containerRect = container.getBoundingClientRect();
-      const pageRect = pageContainer.getBoundingClientRect();
-      const scrollOffset = pageRect.top - containerRect.top + container.scrollTop;
-      
-      console.log("[RulebookViewer] Scrolling:", {
-        pageRect: { top: pageRect.top },
-        containerRect: { top: containerRect.top },
-        currentScrollTop: container.scrollTop,
-        targetScrollTop: scrollOffset,
-      });
-      
-      container.scrollTo({
-        top: scrollOffset,
-        behavior: "smooth",
-      });
-    }
-  }, []);
-
-  // Expose scrollToPage to parent via a custom event
   useEffect(() => {
-    const handler = (e: CustomEvent<{ pageNumber: number }>): void => {
-      const container = containerRef.current;
-      const pageNum = e.detail.pageNumber;
-      
-      // Debug logging
-      console.log("[RulebookViewer] scrollToPage event received:", {
-        pageNum,
-        hasContainer: !!container,
-        offsetParent: container?.offsetParent,
-        isVisible: container?.offsetParent !== null,
+    const container = containerRef.current;
+    if (!target || !container || !pdf) return;
+    const canvas = pageRefs.current.get(target.pageNumber);
+    if (!canvas) return;
+    const observer = new ResizeObserver(() => {
+      if (!container.clientHeight || !canvas.clientHeight) return;
+      const offset =
+        canvas.getBoundingClientRect().top -
+        container.getBoundingClientRect().top;
+      const withinPage =
+        target.y === undefined
+          ? 0
+          : target.y * canvas.clientHeight - container.clientHeight / 3;
+      container.scrollTo({
+        top: container.scrollTop + offset + withinPage,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
       });
-
-      // Only handle if this instance is visible (offsetParent is null when display: none)
-      if (!container || container.offsetParent === null) {
-        console.log("[RulebookViewer] Skipping - container not visible");
-        return;
-      }
-
-      console.log("[RulebookViewer] Scrolling to page", pageNum);
-      scrollToPage(pageNum);
-      
-      // Clear any existing timeout
-      if (highlightTimeoutRef.current) {
-        clearTimeout(highlightTimeoutRef.current);
-      }
-      
-      // Set highlighted page and auto-dismiss after 3 seconds
-      setHighlightedPage(pageNum);
-      highlightTimeoutRef.current = setTimeout(() => {
-        setHighlightedPage(null);
-      }, 3000);
-    };
-    window.addEventListener("scrollToPage" as keyof WindowEventMap, handler as EventListener);
-    return () => {
-      window.removeEventListener("scrollToPage" as keyof WindowEventMap, handler as EventListener);
-      if (highlightTimeoutRef.current) {
-        clearTimeout(highlightTimeoutRef.current);
-      }
-    };
-  }, [scrollToPage]);
+    });
+    observer.observe(canvas);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [pdf, target]);
 
   if (isLoading) {
     return (
@@ -278,8 +234,8 @@ export function RulebookViewer({
             <div
               key={pageNum}
               data-page={pageNum}
-              className={`w-full rounded-lg bg-white shadow-md transition-shadow duration-300 ${
-                highlightedPage === pageNum
+              className={`relative w-full rounded-lg bg-white shadow-md transition-shadow duration-300 ${
+                target?.pageNumber === pageNum && target.x === undefined
                   ? "ring-4 ring-brass-400 shadow-[0_0_20px_rgba(113,89,54,0.5)]"
                   : ""
               }`}
@@ -288,19 +244,26 @@ export function RulebookViewer({
                 ref={(el) => {
                   if (el) pageRefs.current.set(pageNum, el);
                 }}
-                className="w-full"
+                className="block w-full"
               />
+              {target?.pageNumber === pageNum &&
+                target.x !== undefined &&
+                target.y !== undefined && (
+                  <span
+                    key={target.seq}
+                    className="rule-marker"
+                    role="img"
+                    aria-label={`Cited passage on page ${pageNum}`}
+                    style={{
+                      left: `${target.x * 100}%`,
+                      top: `${target.y * 100}%`,
+                    }}
+                  />
+                )}
             </div>
           ))}
         </div>
       </div>
     </div>
-  );
-}
-
-// Helper function to scroll to a page from outside the component
-export function scrollViewerToPage(pageNumber: number): void {
-  window.dispatchEvent(
-    new CustomEvent("scrollToPage", { detail: { pageNumber } })
   );
 }

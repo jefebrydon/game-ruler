@@ -9,16 +9,17 @@ import type { ApiResponse } from "@/types";
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 const MAX_THUMBNAIL_SIZE = 5 * 1024 * 1024; // 5MB
-const ACCEPTED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
-const BATCH_SIZE = 25; // Pages per batch for OpenAI ingestion
-const GEMINI_CONCURRENCY = 5; // Parallel Gemini requests
-
+const ACCEPTED_IMAGE_TYPES = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+];
 type UploadState =
   | { step: "form" }
   | { step: "uploading"; message: string }
   | { step: "parsing"; message: string }
   | { step: "processing"; current: number; total: number }
-  | { step: "ingesting"; current: number; total: number }
   | { step: "finalizing"; message: string }
   | { step: "error"; message: string };
 
@@ -74,7 +75,9 @@ export function UploadForm(): React.ReactElement {
     setThumbnailPreview(objectUrl);
   };
 
-  const handleThumbnailChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
+  const handleThumbnailChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ): void => {
     const selectedFile = e.target.files?.[0];
     if (!selectedFile) return;
 
@@ -86,13 +89,17 @@ export function UploadForm(): React.ReactElement {
     setThumbnailWithPreview(selectedFile);
   };
 
-  const handleThumbnailDragOver = (e: React.DragEvent<HTMLDivElement>): void => {
+  const handleThumbnailDragOver = (
+    e: React.DragEvent<HTMLDivElement>,
+  ): void => {
     e.preventDefault();
     e.stopPropagation();
     setIsDraggingThumbnail(true);
   };
 
-  const handleThumbnailDragLeave = (e: React.DragEvent<HTMLDivElement>): void => {
+  const handleThumbnailDragLeave = (
+    e: React.DragEvent<HTMLDivElement>,
+  ): void => {
     e.preventDefault();
     e.stopPropagation();
     setIsDraggingThumbnail(false);
@@ -187,106 +194,24 @@ export function UploadForm(): React.ReactElement {
         throw new Error("Failed to upload PDF to storage");
       }
 
-      // Step 3: Parse PDF — splits into single-page PDFs
-      setState({ step: "parsing", message: "Splitting PDF into pages..." });
-
-      // Dynamic import to avoid SSR issues
-      const { parsePDF } = await import("@/lib/pdf-parser");
-      const { pageCount, singlePages } = await parsePDF(file);
-
-      // Step 4: Process each page through Gemini
-      const processedPages: { pageNumber: number; text: string }[] = [];
-
-      for (let i = 0; i < singlePages.length; i += GEMINI_CONCURRENCY) {
-        const batch = singlePages.slice(i, i + GEMINI_CONCURRENCY);
-
+      setState({ step: "parsing", message: "Reading rulebook..." });
+      const pdfjs = await import("pdfjs-dist");
+      const { extractPages, validPages } = await import("@/lib/passages");
+      pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+      const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() })
+        .promise;
+      const pages = await extractPages(pdf, (current) =>
         setState({
           step: "processing",
-          current: i,
-          total: pageCount,
-        });
+          current,
+          total: pdf.numPages,
+        }),
+      ).finally(() => pdf.destroy());
+      if (!validPages(pages))
+        throw new Error("Use a smaller PDF with selectable text.");
+      setState({ step: "finalizing", message: "Saving pages and cover..." });
+      await uploadThumbnail(rulebookId, thumbnailFile, pages);
 
-        const batchResults = await Promise.all(
-          batch.map(async (page) => {
-            const res = await fetch("/api/rulebooks/process-page", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                pageNumber: page.pageNumber,
-                pdfBase64: page.pdfBase64,
-              }),
-            });
-
-            const json: ApiResponse<{
-              pageNumber: number;
-              processedText: string;
-            }> = await res.json();
-
-            if (json.error || !json.data) {
-              throw new Error(
-                json.error ?? `Failed to process page ${page.pageNumber}`
-              );
-            }
-
-            return {
-              pageNumber: json.data.pageNumber,
-              text: json.data.processedText,
-            };
-          })
-        );
-
-        processedPages.push(...batchResults);
-      }
-
-      // Step 5: Ingest Gemini-processed pages to OpenAI
-      const totalBatches = Math.ceil(pageCount / BATCH_SIZE);
-
-      for (let batchIndex = 0; batchIndex < totalBatches; batchIndex++) {
-        const startPage = batchIndex * BATCH_SIZE + 1;
-        const endPage = Math.min(startPage + BATCH_SIZE - 1, pageCount);
-
-        setState({
-          step: "ingesting",
-          current: startPage - 1,
-          total: pageCount,
-        });
-
-        const batchPages = processedPages
-          .filter((p) => p.pageNumber >= startPage && p.pageNumber <= endPage)
-          .map((p) => ({
-            pageNumber: p.pageNumber,
-            text: p.text,
-          }));
-
-        const ingestRes = await fetch("/api/rulebooks/ingest-batch", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            rulebookId,
-            batchIndex,
-            pages: batchPages,
-            isLastBatch: batchIndex === totalBatches - 1,
-            totalPages: pageCount,
-          }),
-        });
-
-        const ingestJson: ApiResponse<{
-          success: boolean;
-          ingestedPages: number;
-          status: string;
-        }> = await ingestRes.json();
-
-        if (ingestJson.error || !ingestJson.data) {
-          throw new Error(ingestJson.error ?? "Failed to ingest batch");
-        }
-      }
-
-      // Step 6: Upload thumbnail
-      setState({ step: "finalizing", message: "Uploading thumbnail..." });
-
-      await uploadThumbnail(rulebookId, thumbnailFile);
-
-      // Step 7: Navigate to game page
       toast.success("Rulebook uploaded successfully!");
       router.push(`/games/${slug}`);
     } catch (err) {
@@ -360,10 +285,9 @@ export function UploadForm(): React.ReactElement {
           </span>
         </button>
         <p className="text-paragraph-sm text-muted-foreground">
-          {file 
+          {file
             ? `${(file.size / 1024 / 1024).toFixed(1)}MB — Max 50MB`
-            : "Max 50MB"
-          }
+            : "Max 50MB"}
         </p>
       </div>
 
@@ -389,9 +313,10 @@ export function UploadForm(): React.ReactElement {
           className={`
             relative flex min-h-[120px] cursor-pointer flex-col items-center justify-center
             rounded-lg border-2 border-dashed transition-colors
-            ${isDraggingThumbnail 
-              ? "border-primary bg-primary/5" 
-              : "border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50"
+            ${
+              isDraggingThumbnail
+                ? "border-primary bg-primary/5"
+                : "border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50"
             }
             ${isProcessing ? "pointer-events-none opacity-50" : ""}
           `}
@@ -436,7 +361,8 @@ export function UploadForm(): React.ReactElement {
                   Click to upload
                 </span>
                 <span className="text-paragraph-sm text-muted-foreground">
-                  {" "}or drag and drop
+                  {" "}
+                  or drag and drop
                 </span>
               </div>
               <p className="text-paragraph-sm text-muted-foreground">
@@ -447,7 +373,8 @@ export function UploadForm(): React.ReactElement {
         </div>
         {thumbnailFile && (
           <p className="text-paragraph-sm text-muted-foreground">
-            Selected: {thumbnailFile.name} ({(thumbnailFile.size / 1024 / 1024).toFixed(2)}MB)
+            Selected: {thumbnailFile.name} (
+            {(thumbnailFile.size / 1024 / 1024).toFixed(2)}MB)
           </p>
         )}
       </div>
@@ -483,7 +410,11 @@ export function UploadForm(): React.ReactElement {
   );
 }
 
-function ProgressDisplay({ state }: { state: UploadState }): React.ReactElement {
+function ProgressDisplay({
+  state,
+}: {
+  state: UploadState;
+}): React.ReactElement {
   switch (state.step) {
     case "uploading":
     case "parsing":
@@ -499,7 +430,7 @@ function ProgressDisplay({ state }: { state: UploadState }): React.ReactElement 
       return (
         <div className="space-y-2">
           <div className="flex items-center justify-between text-paragraph-sm">
-            <span>Processing pages with AI...</span>
+            <span>Locating rulebook passages...</span>
             <span>
               {state.current} / {state.total}
             </span>
@@ -508,25 +439,6 @@ function ProgressDisplay({ state }: { state: UploadState }): React.ReactElement 
             <div
               className="h-full rounded-full bg-primary transition-all"
               style={{ width: `${processPercent}%` }}
-            />
-          </div>
-        </div>
-      );
-    }
-    case "ingesting": {
-      const ingestPercent = Math.round((state.current / state.total) * 100);
-      return (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-paragraph-sm">
-            <span>Indexing pages...</span>
-            <span>
-              {state.current} / {state.total}
-            </span>
-          </div>
-          <div className="h-2 rounded-full bg-muted">
-            <div
-              className="h-full rounded-full bg-primary transition-all"
-              style={{ width: `${ingestPercent}%` }}
             />
           </div>
         </div>
@@ -542,10 +454,12 @@ function ProgressDisplay({ state }: { state: UploadState }): React.ReactElement 
  */
 async function uploadThumbnail(
   rulebookId: string,
-  thumbnailFile: File
+  thumbnailFile: File,
+  pages: import("@/lib/passages").Pages,
 ): Promise<void> {
   const formData = new FormData();
   formData.append("rulebookId", rulebookId);
+  formData.append("pages", JSON.stringify(pages));
   formData.append("thumbnail", thumbnailFile, thumbnailFile.name);
 
   const res = await fetch("/api/rulebooks/upload-assets", {

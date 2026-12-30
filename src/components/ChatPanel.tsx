@@ -8,10 +8,7 @@ import { OrnamentalDivider } from "@/components/ui/ornamental-divider";
 import { ArrowLeftIcon, ArrowDownIcon } from "lucide-react";
 import type { ApiResponse } from "@/types";
 
-type Citation = {
-  pageNumber: number;
-  fileId: string;
-};
+import type { Citation } from "@/lib/passages";
 
 type Message = {
   id: string;
@@ -28,7 +25,7 @@ type AskResponse = {
 type ChatPanelProps = {
   rulebookId: string;
   title: string;
-  onCitationClick?: (pageNumber: number) => void;
+  onCitationClick?: (citation: Citation) => void;
   /** Hide the back button and header on mobile (when shown in GamePageClient) */
   hideMobileHeader?: boolean;
   /** Auto-scroll to first citation when response is received (desktop only) */
@@ -49,7 +46,7 @@ export function ChatPanel({
 
   const handleGamesClick = (e: React.MouseEvent<HTMLButtonElement>): void => {
     e.preventDefault();
-    
+
     // If already on home page, scroll directly
     if (window.location.pathname === "/") {
       const element = document.getElementById("board-games");
@@ -71,7 +68,15 @@ export function ChatPanel({
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const end = messagesEndRef.current;
+    const anchor =
+      messages.at(-1)?.role === "assistant" ? end?.previousElementSibling : end;
+    anchor?.scrollIntoView({
+      block: messages.at(-1)?.role === "assistant" ? "start" : "end",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
   }, [messages]);
 
   const handleSubmit = async (question: string): Promise<void> => {
@@ -109,15 +114,23 @@ export function ChatPanel({
       setMessages((prev) => [...prev, assistantMessage]);
 
       // Auto-scroll to first cited page (desktop only)
-      if (autoScrollOnResponse && json.data.citations.length > 0 && onCitationClick) {
-        onCitationClick(json.data.citations[0].pageNumber);
+      if (
+        autoScrollOnResponse &&
+        json.data.citations.length > 0 &&
+        onCitationClick
+      ) {
+        onCitationClick(json.data.citations[0]);
       }
     } catch (err) {
       console.error("Chat error:", err);
       const errorMessage: Message = {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: "Sorry, I encountered an error. Please try again.",
+        content:
+          err instanceof Error &&
+          /^(Too many|Enter a question|Rulebook text)/.test(err.message)
+            ? err.message
+            : "Please try again in a moment.",
       };
       setMessages((prev) => [...prev, errorMessage]);
     } finally {
@@ -128,7 +141,9 @@ export function ChatPanel({
   return (
     <div className="flex h-full flex-col">
       {/* Back to Games - hidden on mobile when header is in parent */}
-      <div className={`border-b border-stone-200 px-4 py-3 ${hideMobileHeader ? "hidden md:block" : ""}`}>
+      <div
+        className={`border-b border-stone-200 px-4 py-3 ${hideMobileHeader ? "hidden md:block" : ""}`}
+      >
         <Button
           variant="ghost"
           size="sm"
@@ -141,7 +156,9 @@ export function ChatPanel({
       </div>
 
       {/* Header - hidden on mobile when header is in parent */}
-      <div className={`border-b border-stone-200 p-4 ${hideMobileHeader ? "hidden md:block" : ""}`}>
+      <div
+        className={`border-b border-stone-200 p-4 ${hideMobileHeader ? "hidden md:block" : ""}`}
+      >
         <h2 className="text-h3 text-stone-800">{title}</h2>
       </div>
 
@@ -160,7 +177,10 @@ export function ChatPanel({
                 <br />
                 sources in the rulebook.
               </p>
-              <ArrowDownIcon className="h-5 w-5 text-stone-600" strokeWidth={1.5} />
+              <ArrowDownIcon
+                className="h-5 w-5 text-stone-600"
+                strokeWidth={1.5}
+              />
             </div>
           </div>
         ) : (
@@ -200,7 +220,7 @@ function MessageBubble({
   onCitationClick,
 }: {
   message: Message;
-  onCitationClick?: (pageNumber: number) => void;
+  onCitationClick?: (citation: Citation) => void;
 }): React.ReactElement {
   const isUser = message.role === "user";
 
@@ -221,20 +241,26 @@ function MessageBubble({
   return (
     <div className="w-full">
       <div>
-        <p className="whitespace-pre-wrap text-paragraph-sm text-stone-600">{message.content}</p>
+        <p className="whitespace-pre-wrap text-paragraph-sm text-stone-600">
+          {message.content}
+        </p>
 
         {/* Jump to Page links */}
         {message.citations && message.citations.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-3 space-y-3">
             {message.citations.map((citation, idx) => (
-              <Button
-                key={idx}
-                variant="secondary"
-                size="sm"
-                onClick={() => onCitationClick?.(citation.pageNumber)}
-              >
-                See Page {citation.pageNumber}
-              </Button>
+              <div key={idx} className="border-l-2 border-brass-300 pl-3">
+                <blockquote className="mb-2 text-sm leading-relaxed text-stone-700">
+                  {citation.quote}
+                </blockquote>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onCitationClick?.(citation)}
+                >
+                  See Page {citation.pageNumber}
+                </Button>
+              </div>
             ))}
           </div>
         )}

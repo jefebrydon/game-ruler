@@ -54,6 +54,7 @@ export function QuestionInput({
     >
       <div className="flex h-full gap-2 rounded-[16px] bg-white pl-4 pr-2 py-2">
         <textarea
+          maxLength={600}
           ref={textareaRef}
           value={value}
           onChange={(e) => setValue(e.target.value)}

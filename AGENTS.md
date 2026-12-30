@@ -6,11 +6,11 @@ Guide for AI agents and developers making code changes to this project.
 
 | Feature | Description | Key Files |
 |---------|-------------|-----------|
-| **Upload rulebook** | Upload PDF (up to 50MB), AI-processed for RAG | `UploadForm.tsx`, `create-upload/`, `process-page/`, `ingest-batch/` |
+| **Upload rulebook** | Upload PDF (up to 50MB), PDF.js text and positions | `UploadForm.tsx`, `create-upload/`, `upload-assets/` |
 | **Ask questions** | Natural language Q&A about rules | `ChatPanel.tsx`, `ask/route.ts` |
-| **Page citations** | Answers include clickable page references | `ask/route.ts` (extraction), `ChatPanel.tsx` (buttons) |
+| **Page citations** | Verified excerpts link to the source line | `ask/route.ts` (extraction), `ChatPanel.tsx` (buttons) |
 | **PDF viewer** | View rulebook with page navigation | `RulebookViewer.tsx`, `GamePageClient.tsx` |
-| **Auto-scroll to citations** | Clicking citation jumps to that page in viewer | `GamePageClient.tsx`, `RulebookViewer.tsx` (scrollToPage) |
+| **Auto-scroll to citations** | Clicking citation jumps to that page in viewer | `GamePageClient.tsx`, `RulebookViewer.tsx` (citation target) |
 | **Search games** | Debounced autocomplete search | `GameSearch.tsx`, `search/route.ts` |
 | **Browse library** | Grid of all uploaded rulebooks | `games/page.tsx`, `GameCard.tsx` |
 | **Delete rulebooks** | Batch delete with full resource cleanup | `ManageGamesClient.tsx`, `delete/route.ts` |
@@ -22,11 +22,9 @@ Guide for AI agents and developers making code changes to this project.
 src/
 ├── app/                      # Next.js App Router
 │   ├── api/rulebooks/        # API routes
-│   │   ├── ask/              # Q&A endpoint (OpenAI query + citations)
+│   │   ├── ask/              # Q&A endpoint (Luna full-context answers)
 │   │   ├── create-upload/    # Creates DB row + signed upload URL
 │   │   ├── delete/           # Batch delete with resource cleanup
-│   │   ├── ingest-batch/     # Uploads pages to OpenAI vector store
-│   │   ├── process-page/     # Gemini PDF processing
 │   │   ├── search/           # Search rulebooks by title
 │   │   └── upload-assets/    # Thumbnail upload
 │   ├── games/[slug]/         # Rulebook viewer + chat page
@@ -40,10 +38,9 @@ src/
 │   ├── UploadForm.tsx        # Upload flow orchestrator
 │   └── GameSearch.tsx        # Search autocomplete
 ├── lib/                      # Business logic
-│   ├── gemini/               # Gemini client + prompts
 │   ├── supabase/             # Supabase client helpers
 │   ├── openai.ts             # OpenAI client singleton
-│   ├── pdf-parser.ts         # PDF splitting + thumbnail
+│   ├── passages.ts           # PDF.js lines and normalized coordinates
 │   └── slug.ts               # URL slug generation
 └── types/
     ├── database.ts           # Supabase table types
@@ -57,7 +54,7 @@ supabase/migrations/          # Database schema SQL
 - **Framework:** Next.js 16 (App Router), TypeScript strict mode
 - **Styling:** Tailwind CSS v4 (mobile-first), Shadcn/ui components
 - **Database:** Supabase (Postgres + Storage)
-- **AI:** OpenAI Responses API (file_search), Gemini (PDF processing)
+- **AI:** OpenAI Responses API (GPT-6 Luna)
 - **Deployment:** Vercel
 
 **Installed Shadcn components:** button, input, command, card, skeleton, sonner, dialog
@@ -89,7 +86,7 @@ supabase/migrations/          # Database schema SQL
 | Constraint | Why | Impact |
 |------------|-----|--------|
 | Never POST raw PDFs through API routes | Vercel 4.5MB request body limit | Upload directly to Supabase Storage from client |
-| 1 PDF page = 1 OpenAI file | Enables page-level citation mapping | File names encode page numbers |
+| 1-based page.line IDs | Enables verified navigation | Preserve line order and normalized coordinates |
 | pdf.js runs client-side only | Uses browser APIs (canvas, DOMMatrix) | Must use `next/dynamic` with `ssr: false` |
 
 ## Architecture and Key Data Flows
@@ -101,56 +98,16 @@ supabase/migrations/          # Database schema SQL
 **Steps:**
 1. `create-upload` — Supabase: insert row + signed URL
 2. Client direct upload — Supabase Storage (bypasses Vercel 4.5MB limit)
-3. `parsePDF()` — Client-side pdf-lib splits PDF into single pages
-4. `process-page` ×N — Gemini extracts structured text (5 concurrent max)
-5. `ingest-batch` ×N — OpenAI: upload files + attach to vector store
-6. `upload-assets` — Supabase Storage: thumbnail upload
-7. Redirect to `/games/[slug]`
-
-**Ordering invariants:**
-- Step 1 must complete before step 2 (need signed URL)
-- Step 2 must complete before step 3 (need PDF bytes)
-- Step 4 must complete before step 5 (need processed text)
-- `batchIndex=0` creates vector store; subsequent batches reuse it
-- Status transitions: `pending_ingest` → `ingesting` → `ready`
-
-**Failure handling:**
-- `ingest-batch` catches errors → sets `status='error'` + `error_message` on rulebook
-- Other steps throw → caught in `UploadForm` → shows error UI with retry
-- No automatic cleanup of partial uploads (orphaned files may remain)
-
-**Key files:**
-- `src/components/UploadForm.tsx` — orchestrates entire flow
-- `src/lib/pdf-parser.ts` — PDF splitting with pdf-lib
-- `src/app/api/rulebooks/process-page/route.ts` — Gemini processing
-- `src/app/api/rulebooks/ingest-batch/route.ts` — OpenAI vector store creation
-- `src/lib/gemini/prompt.ts` — RAG-optimized extraction prompt
+3. Extract selectable text with PDF.js and `src/lib/passages.ts`.
+4. `upload-assets` accepts the thumbnail and validated pages for pending uploads. Store context before marking ready.
 
 ### Ask Flow (Q&A)
 
-**Trigger:** Form submit in `ChatPanel.tsx`
-
-**Steps:**
-1. POST `/api/rulebooks/ask` with `{ rulebookId, question }`
-2. Supabase: fetch rulebook → get `openai_vector_store_id`
-3. OpenAI: `responses.create` with `file_search` tool
-4. Extract `file_id` from `message.content.annotations` (not `file_search_call.results`)
-5. Supabase: lookup `rulebook_pages` → resolve `file_id` → `page_number`
-6. Return `{ answer, citations }`
-
-**Preconditions:**
-- `rulebook.status` must be `'ready'`
-- `rulebook.openai_vector_store_id` must exist
-
-**Failure handling:**
-- Missing/invalid rulebook → 404
-- Status not ready or no vector store → 400
-- OpenAI error → 500, generic error message
-
-**Key files:**
-- `src/components/ChatPanel.tsx` — chat UI
-- `src/app/api/rulebooks/ask/route.ts` — query + citation resolution
-- `src/components/RulebookViewer.tsx` — PDF display + scroll-to-page
+1. POST `/api/rulebooks/ask` with `{ rulebookId, question }`.
+2. Enforce the per-client limit. Load the selected book from `rulebook_contexts`.
+3. Send all numbered lines to Luna. Validate excerpts with `src/lib/evidence.ts`.
+4. Pass verified citations to the viewer through React state. Repeated text uses page-only navigation.
+5. If generation fails, explicitly label keyword matches.
 
 ### Delete Flow
 
@@ -189,16 +146,14 @@ supabase/migrations/          # Database schema SQL
 |-------------|---------|-------------|
 | Supabase DB | All CRUD operations | `lib/supabase/server.ts` via route handlers |
 | Supabase Storage | PDF + thumbnail storage | `create-upload/`, `upload-assets/`, client direct |
-| Gemini | PDF page → structured text | `process-page/route.ts` |
-| OpenAI Files | Upload .txt files, delete on rulebook removal | `ingest-batch/route.ts`, `delete/route.ts` |
-| OpenAI Vector Stores | Create store + attach files, delete on rulebook removal | `ingest-batch/route.ts`, `delete/route.ts` |
-| OpenAI Responses | Q&A with file_search | `ask/route.ts` |
-
-All integrations are synchronous (await). No background jobs or queues.
+| OpenAI Responses | Full-context questions | `ask/route.ts` |
+| OpenAI Files and Vector Stores | Legacy cleanup only | `delete/route.ts` |
 
 ## Database
 
 **Tables:**
+- `rulebook_contexts` — rulebook_id and pages with text, x and y
+- `question_limits` — temporary request counters
 - `rulebooks` — id, slug, title, year, pdf_url, thumbnail_url, page_count, status, openai_vector_store_id, ingested_pages, error_message
 - `rulebook_pages` — id, rulebook_id, page_number, openai_file_id, text_length
 
@@ -206,31 +161,13 @@ All integrations are synchronous (await). No background jobs or queues.
 - `pdfs/<rulebookId>.pdf`
 - `thumbnails/<rulebookId>.png`
 
-**Schema:** `supabase/migrations/001_initial_schema.sql`
+**Schema:** `supabase/migrations/`
 
 ## Critical Patterns
 
-### Citation Extraction (do not change)
+### Citation validation
 
-Citations come from `message.content.annotations`, NOT from `file_search_call.results`:
-
-```typescript
-for (const item of response.output) {
-  if (item.type === "message") {
-    for (const content of item.content) {
-      if (content.type === "output_text" && content.annotations) {
-        for (const annotation of content.annotations) {
-          if (annotation.type === "file_citation" && annotation.file_id) {
-            // Map file_id → page_number via rulebook_pages table
-          }
-        }
-      }
-    }
-  }
-}
-```
-
-**Do NOT** use `include: ["file_search_call.results"]` — it returns ALL searched files, not just cited ones.
+Use stored coordinates only. Reject mismatched excerpts and never present unverified generated answers.
 
 ### pdf.js SSR Fix
 
@@ -248,7 +185,7 @@ Track both `renderedPages` AND `renderingPages` refs to prevent concurrent rende
 
 ### OpenAI Model
 
-Use `gpt-5.1` for the ask endpoint. Do not change this model.
+Use `gpt-6-luna` for the ask endpoint. Do not change this model.
 
 ## Validation
 
@@ -263,7 +200,7 @@ npm run build     # Type check + production build
 3. Ask a question about the rulebook
 4. Verify answer includes citation buttons
 5. Click citation — PDF should scroll to correct page
-6. Delete rulebook via `/manage` — verify removed from library and OpenAI dashboard
+6. Delete rulebook via `/manage` — verify context cascades on deletion
 
 ## Environment Variables
 
@@ -271,5 +208,4 @@ npm run build     # Type check + production build
 NEXT_PUBLIC_SUPABASE_URL    # Supabase project URL
 SUPABASE_SERVICE_ROLE_KEY   # Supabase service role (server-side only)
 OPENAI_API_KEY              # OpenAI API key
-GOOGLE_AI_API_KEY           # Gemini API key
 ```

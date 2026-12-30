@@ -1,3 +1,4 @@
+import { validPages } from "@/lib/passages";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
 import type { ApiResponse } from "@/types";
@@ -15,7 +16,7 @@ const MIME_TO_EXT: Record<string, string> = {
 };
 
 export async function POST(
-  request: NextRequest
+  request: NextRequest,
 ): Promise<NextResponse<ApiResponse<UploadAssetsResponse>>> {
   try {
     const formData = await request.formData();
@@ -25,11 +26,23 @@ export async function POST(
     if (!rulebookId || !thumbnail) {
       return NextResponse.json(
         { error: "Missing required fields" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     const supabase = createServerClient();
+
+    const pages = JSON.parse(String(formData.get("pages")));
+    if (!validPages(pages))
+      return NextResponse.json({ error: "Invalid page data" }, { status: 400 });
+    const { data: pending } = await supabase
+      .from("rulebooks")
+      .select("id")
+      .eq("id", rulebookId)
+      .eq("status", "pending_ingest")
+      .maybeSingle();
+    if (!pending)
+      return NextResponse.json({ error: "No pending upload" }, { status: 409 });
 
     // Determine file extension from MIME type
     const ext = MIME_TO_EXT[thumbnail.type] ?? "png";
@@ -38,7 +51,7 @@ export async function POST(
     // Upload thumbnail
     const thumbnailPath = `thumbnails/${rulebookId}.${ext}`;
     const thumbnailBuffer = await thumbnail.arrayBuffer();
-    
+
     const { error: thumbnailError } = await supabase.storage
       .from("rulebooks")
       .upload(thumbnailPath, thumbnailBuffer, {
@@ -50,7 +63,7 @@ export async function POST(
       console.error("Thumbnail upload error:", thumbnailError);
       return NextResponse.json(
         { error: "Failed to upload thumbnail" },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -63,10 +76,17 @@ export async function POST(
       .from("rulebooks")
       .getPublicUrl(`pdfs/${rulebookId}.pdf`);
 
+    await supabase
+      .from("rulebook_contexts")
+      .insert({ rulebook_id: rulebookId, pages })
+      .throwOnError();
     // Update rulebook record with URLs
     const { error: updateError } = await supabase
       .from("rulebooks")
       .update({
+        status: "ready",
+        page_count: pages.length,
+        ingested_pages: pages.length,
         thumbnail_url: thumbnailUrlData.publicUrl,
         pdf_url: pdfUrlData.publicUrl,
       })
@@ -76,7 +96,7 @@ export async function POST(
       console.error("Update error:", updateError);
       return NextResponse.json(
         { error: "Failed to update rulebook record" },
-        { status: 500 }
+        { status: 500 },
       );
     }
 
@@ -90,7 +110,7 @@ export async function POST(
     console.error("Upload assets error:", err);
     return NextResponse.json(
       { error: "Failed to upload assets" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

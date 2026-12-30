@@ -3,6 +3,7 @@
 import { useState, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import type { Citation } from "@/lib/passages";
 import { ChatPanel } from "@/components/ChatPanel";
 import { Toggle } from "@/components/ui/toggle";
 import { Button } from "@/components/ui/button";
@@ -24,15 +25,8 @@ const RulebookViewer = dynamic(
         </div>
       </div>
     ),
-  }
+  },
 );
-
-// Helper to scroll PDF viewer to a page (dispatches event to RulebookViewer)
-function scrollViewerToPage(pageNumber: number): void {
-  window.dispatchEvent(
-    new CustomEvent("scrollToPage", { detail: { pageNumber } })
-  );
-}
 
 type GamePageClientProps = {
   rulebookId: string;
@@ -50,35 +44,33 @@ export function GamePageClient({
   const [activeTab, setActiveTab] = useState<"rulebook" | "chat">("chat");
   const router = useRouter();
 
-  const handleGamesClick = useCallback((e: React.MouseEvent<HTMLButtonElement>): void => {
-    e.preventDefault();
-    if (window.location.pathname === "/") {
-      const element = document.getElementById("board-games");
-      if (element) {
-        element.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    } else {
-      router.push("/#board-games");
-      setTimeout(() => {
+  const handleGamesClick = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>): void => {
+      e.preventDefault();
+      if (window.location.pathname === "/") {
         const element = document.getElementById("board-games");
         if (element) {
           element.scrollIntoView({ behavior: "smooth", block: "start" });
         }
-      }, 300);
-    }
-  }, [router]);
+      } else {
+        router.push("/#board-games");
+        setTimeout(() => {
+          const element = document.getElementById("board-games");
+          if (element) {
+            element.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        }, 300);
+      }
+    },
+    [router],
+  );
 
-  const handleCitationClick = useCallback((pageNumber: number) => {
-    console.log("[GamePageClient] handleCitationClick called:", pageNumber);
-    // On mobile, switch to rulebook tab when citation is clicked
+  const [target, setTarget] = useState<(Citation & { seq: number }) | null>(
+    null,
+  );
+  const handleCitationClick = useCallback((citation: Citation) => {
     setActiveTab("rulebook");
-    // Wait for React to render and paint before scrolling
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        console.log("[GamePageClient] Dispatching scrollViewerToPage:", pageNumber);
-        scrollViewerToPage(pageNumber);
-      });
-    });
+    setTarget((previous) => ({ ...citation, seq: (previous?.seq ?? 0) + 1 }));
   }, []);
 
   return (
@@ -98,6 +90,7 @@ export function GamePageClient({
         {/* Right: Rulebook Viewer */}
         <div className="relative z-0 flex-1 overflow-hidden">
           <RulebookViewer
+            target={target}
             rulebookId={rulebookId}
             pdfUrl={pdfUrl}
             pageCount={pageCount}
@@ -140,6 +133,7 @@ export function GamePageClient({
             className={`h-full ${activeTab === "rulebook" ? "block" : "hidden"}`}
           >
             <RulebookViewer
+              target={target}
               rulebookId={rulebookId}
               pdfUrl={pdfUrl}
               pageCount={pageCount}
